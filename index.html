@@ -1,0 +1,1076 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Live Translator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #f8f9fa;
+  --surface: #ffffff;
+  --border: #dadce0;
+  --border-focus: #4285f4;
+  --text: #202124;
+  --muted: #5f6368;
+  --dim: #e8eaed;
+  --teal: #1a73e8;
+  --teal-dim: rgba(26,115,232,0.08);
+  --teal-glow: rgba(26,115,232,0.2);
+  --green: #34a853;
+  --green-dim: rgba(52,168,83,0.1);
+  --red: #ea4335;
+  --red-dim: rgba(234,67,53,0.1);
+  --amber: #fbbc04;
+  --purple: #9c27b0;
+  --shadow-sm: 0 1px 3px rgba(0,0,0,0.12), 0 1px 2px rgba(0,0,0,0.08);
+  --shadow-md: 0 4px 16px rgba(0,0,0,0.12);
+  --radius: 16px;
+  --radius-sm: 8px;
+}
+
+[data-theme="dark"] {
+  --bg: #1a1a2e;
+  --surface: #16213e;
+  --border: rgba(255,255,255,0.1);
+  --border-focus: #8ab4f8;
+  --text: #e8eaed;
+  --muted: #9aa0a6;
+  --dim: #2a2d3e;
+  --teal: #8ab4f8;
+  --teal-dim: rgba(138,180,248,0.1);
+  --teal-glow: rgba(138,180,248,0.2);
+  --green: #81c995;
+  --green-dim: rgba(129,201,149,0.1);
+  --shadow-sm: 0 1px 3px rgba(0,0,0,0.4);
+  --shadow-md: 0 4px 16px rgba(0,0,0,0.4);
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: 'Google Sans', 'DM Mono', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  transition: background 0.3s, color 0.3s;
+}
+
+/* ── Top Bar ── */
+.topbar {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0.8rem 1.5rem;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  box-shadow: var(--shadow-sm);
+  position: sticky; top: 0; z-index: 50;
+}
+.logo {
+  display: flex; align-items: center; gap: 0.6rem;
+  font-size: 1.25rem; font-weight: 700; color: var(--text);
+  text-decoration: none;
+}
+.logo-icon {
+  width: 36px; height: 36px; border-radius: 10px;
+  background: linear-gradient(135deg, #4285f4, #34a853);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1.1rem;
+}
+.topbar-right { display: flex; align-items: center; gap: 0.8rem; }
+.theme-btn {
+  background: var(--dim); border: none; border-radius: 50%;
+  width: 38px; height: 38px; cursor: pointer; font-size: 1.1rem;
+  display: flex; align-items: center; justify-content: center;
+  transition: background 0.2s;
+}
+.theme-btn:hover { background: var(--border); }
+
+/* ── Main Layout ── */
+.container { max-width: 1000px; margin: 0 auto; padding: 1.5rem 1rem; }
+
+/* ── Language Bar ── */
+.lang-bar {
+  display: flex; align-items: center;
+  background: var(--surface);
+  border-radius: var(--radius) var(--radius) 0 0;
+  border: 1px solid var(--border);
+  border-bottom: none;
+  overflow: hidden;
+}
+.lang-tabs { display: flex; align-items: center; flex: 1; overflow-x: auto; scrollbar-width: none; }
+.lang-tabs::-webkit-scrollbar { display: none; }
+.lang-tab {
+  padding: 0.85rem 1.2rem; border: none; background: transparent;
+  cursor: pointer; font-family: 'Google Sans', sans-serif;
+  font-size: 0.88rem; color: var(--muted);
+  border-bottom: 3px solid transparent;
+  white-space: nowrap; transition: all 0.2s;
+  flex-shrink: 0;
+}
+.lang-tab:hover { color: var(--teal); background: var(--teal-dim); }
+.lang-tab.active { color: var(--teal); border-bottom-color: var(--teal); font-weight: 500; }
+
+.lang-sep { width: 1px; height: 30px; background: var(--border); flex-shrink: 0; }
+
+.swap-wrap { padding: 0 0.8rem; flex-shrink: 0; }
+.swap-btn {
+  width: 36px; height: 36px; border-radius: 50%;
+  background: transparent; border: 1px solid var(--border);
+  color: var(--teal); cursor: pointer; font-size: 1.1rem;
+  display: flex; align-items: center; justify-content: center;
+  transition: all 0.3s;
+}
+.swap-btn:hover { background: var(--teal-dim); transform: rotate(180deg); }
+
+/* ── Panels ── */
+.panels {
+  display: grid; grid-template-columns: 1fr 1fr;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 0 0 var(--radius) var(--radius);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+@media(max-width:640px) { .panels { grid-template-columns: 1fr; } }
+
+.panel { padding: 1.2rem; display: flex; flex-direction: column; min-height: 240px; position: relative; }
+.panel-left { border-right: 1px solid var(--border); }
+@media(max-width:640px) { .panel-left { border-right: none; border-bottom: 1px solid var(--border); } }
+
+textarea {
+  flex: 1; border: none; background: transparent;
+  font-family: 'Google Sans', sans-serif;
+  font-size: 1.35rem; line-height: 1.6; resize: none;
+  color: var(--text); width: 100%; min-height: 140px;
+}
+textarea:focus { outline: none; }
+textarea::placeholder { color: var(--muted); font-size: 1.1rem; }
+
+.interim-text {
+  font-size: 1.1rem; color: var(--muted); font-style: italic;
+  min-height: 1.4em; line-height: 1.6;
+}
+
+.output-text {
+  flex: 1; font-size: 1.35rem; line-height: 1.6;
+  color: var(--teal); min-height: 140px; word-break: break-word;
+  white-space: pre-wrap;
+}
+.output-text.placeholder { color: var(--muted); font-size: 1.1rem; font-style: normal; }
+.output-text.speaking-effect { animation: textGlow 0.5s ease; }
+@keyframes textGlow { 0% { opacity: 0.5; } 100% { opacity: 1; } }
+
+/* Panel footers */
+.panel-footer {
+  display: flex; align-items: center; gap: 0.5rem;
+  padding-top: 0.8rem; border-top: 1px solid var(--border);
+  margin-top: 0.8rem;
+}
+
+/* Detected lang badge */
+.detected-badge {
+  font-size: 0.72rem; padding: 0.2rem 0.65rem; border-radius: 20px;
+  background: var(--teal-dim); color: var(--teal);
+  border: 1px solid rgba(26,115,232,0.2); display: none;
+}
+.detected-badge.show { display: inline-block; }
+
+.panel-footer-right { margin-left: auto; display: flex; align-items: center; gap: 0.5rem; }
+
+.icon-btn {
+  width: 36px; height: 36px; border-radius: 50%;
+  background: transparent; border: none;
+  color: var(--muted); cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1rem; transition: all 0.2s;
+}
+.icon-btn:hover { background: var(--dim); color: var(--text); }
+.icon-btn.active-btn { color: var(--teal); background: var(--teal-dim); }
+
+/* ── Mic & Speak Buttons ── */
+.mic-btn {
+  width: 48px; height: 48px; border-radius: 50%;
+  background: var(--teal); border: none;
+  color: #fff; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1.2rem; transition: all 0.25s;
+  box-shadow: 0 2px 8px var(--teal-glow);
+  position: relative;
+}
+.mic-btn:hover { transform: scale(1.08); box-shadow: 0 4px 16px var(--teal-glow); }
+.mic-btn.listening {
+  background: var(--red); box-shadow: 0 2px 8px rgba(234,67,53,0.3);
+  animation: mic-pulse 1.5s infinite;
+}
+@keyframes mic-pulse {
+  0%,100% { box-shadow: 0 0 0 0 rgba(234,67,53,0.35); }
+  50%      { box-shadow: 0 0 0 10px rgba(234,67,53,0); }
+}
+.mic-btn.requesting { background: var(--amber); }
+
+/* Speaker stop button */
+.speak-stop-btn {
+  width: 36px; height: 36px; border-radius: 50%;
+  background: var(--purple); border: none;
+  color: #fff; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 0.85rem; transition: all 0.2s;
+  display: none;
+}
+.speak-stop-btn.visible { display: flex; animation: fadeIn 0.25s; }
+.speak-stop-btn:hover { transform: scale(1.1); }
+@keyframes fadeIn { from { opacity:0; transform:scale(0.8); } to { opacity:1; transform:scale(1); } }
+
+/* Waveform */
+.wave { display: flex; align-items: center; gap: 2px; height: 20px; opacity: 0; transition: opacity 0.3s; }
+.wave.on { opacity: 1; }
+.wbar { width: 3px; border-radius: 3px; background: var(--red); }
+.wbar:nth-child(1){height:4px;animation:wv .6s 0s infinite ease-in-out}
+.wbar:nth-child(2){height:10px;animation:wv .6s .1s infinite ease-in-out}
+.wbar:nth-child(3){height:18px;animation:wv .6s .2s infinite ease-in-out}
+.wbar:nth-child(4){height:10px;animation:wv .6s .1s infinite ease-in-out}
+.wbar:nth-child(5){height:4px;animation:wv .6s 0s infinite ease-in-out}
+@keyframes wv{0%,100%{transform:scaleY(0.35)}50%{transform:scaleY(1)}}
+
+/* Speak wave */
+.speak-wave { display: flex; align-items: center; gap: 2px; height: 20px; opacity: 0; transition: opacity 0.3s; }
+.speak-wave.on { opacity: 1; }
+.sbar { width: 3px; border-radius: 3px; background: var(--teal); }
+.sbar:nth-child(1){height:5px;animation:wv .9s 0s infinite}
+.sbar:nth-child(2){height:12px;animation:wv .9s .12s infinite}
+.sbar:nth-child(3){height:20px;animation:wv .9s .24s infinite}
+.sbar:nth-child(4){height:12px;animation:wv .9s .12s infinite}
+.sbar:nth-child(5){height:5px;animation:wv .9s 0s infinite}
+
+/* Character count */
+.char-count { font-size: 0.72rem; color: var(--muted); }
+.char-count.warn { color: var(--amber); }
+
+/* ── Controls Row ── */
+.controls-row {
+  display: flex; align-items: center; gap: 0.7rem;
+  flex-wrap: wrap; margin-top: 1.2rem;
+}
+.btn {
+  display: inline-flex; align-items: center; gap: 0.5rem;
+  padding: 0.65rem 1.4rem; border-radius: 24px;
+  border: 1px solid var(--border);
+  font-family: 'Google Sans', sans-serif;
+  font-size: 0.85rem; font-weight: 500;
+  cursor: pointer; transition: all 0.2s; background: var(--surface);
+  color: var(--text);
+}
+.btn:hover { background: var(--dim); box-shadow: var(--shadow-sm); }
+.btn-primary { background: var(--teal); color: #fff; border-color: var(--teal); }
+.btn-primary:hover { background: #1557b0; border-color: #1557b0; }
+.btn-danger { background: var(--red-dim); color: var(--red); border-color: rgba(234,67,53,0.3); }
+.btn-danger:hover { background: rgba(234,67,53,0.2); }
+
+/* ── Status Bar ── */
+.status-bar {
+  display: flex; align-items: center; gap: 0.8rem;
+  margin-top: 0.8rem; padding: 0.6rem 1rem;
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius-sm); font-size: 0.78rem;
+  box-shadow: var(--shadow-sm);
+  flex-wrap: wrap;
+}
+.status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); transition: all 0.3s; flex-shrink: 0; }
+.status-dot.live { background: var(--red); box-shadow: 0 0 8px var(--red); animation: blink 1s infinite; }
+.status-dot.ai { background: var(--teal); box-shadow: 0 0 8px var(--teal); animation: blink 0.7s infinite; }
+.status-dot.speak { background: var(--purple); box-shadow: 0 0 8px var(--purple); animation: blink 1.2s infinite; }
+.status-dot.ok { background: var(--green); }
+.status-dot.err { background: var(--red); }
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.2} }
+#statusMsg { color: var(--muted); flex: 1; }
+.stat-chips { display: flex; gap: 0.8rem; flex-wrap: wrap; }
+.chip { font-size: 0.72rem; color: var(--muted); display: flex; gap: 0.3rem; align-items: baseline; }
+.chip strong { color: var(--text); font-weight: 500; }
+.latency-chip {
+  font-size: 0.7rem; padding: 0.18rem 0.6rem; border-radius: 20px;
+  background: var(--dim); color: var(--muted); margin-left: auto;
+  border: 1px solid var(--border); white-space: nowrap; transition: all 0.3s;
+}
+.latency-chip.fast { background: var(--green-dim); color: var(--green); border-color: rgba(52,168,83,0.3); }
+
+/* ── Pipeline ── */
+.pipeline-wrap {
+  margin-top: 1.2rem; padding: 0.8rem 1.2rem;
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius-sm); box-shadow: var(--shadow-sm);
+  overflow-x: auto; scrollbar-width: none;
+}
+.pipeline-wrap::-webkit-scrollbar { display: none; }
+.pipeline { display: flex; align-items: center; gap: 0; }
+.pip { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 0 0.7rem; min-width: 52px; }
+.pip-icon {
+  width: 30px; height: 30px; border-radius: 50%;
+  background: var(--dim); border: 2px solid var(--border);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 12px; transition: all 0.3s; position: relative;
+}
+.pip-label { font-size: 0.44rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.1em; text-align: center; }
+.pip-arrow { color: var(--border); font-size: 0.65rem; flex-shrink: 0; padding-bottom: 14px; }
+.pip.active .pip-icon { background: var(--teal-dim); border-color: var(--teal); box-shadow: 0 0 12px var(--teal-glow); }
+.pip.active .pip-label { color: var(--teal); }
+.pip.done .pip-icon { background: var(--green-dim); border-color: rgba(52,168,83,0.4); }
+.pip.done .pip-label { color: var(--green); }
+.pip-ring {
+  position: absolute; inset: -5px; border-radius: 50%;
+  border: 1.5px solid var(--teal); opacity: 0;
+}
+.pip.active .pip-ring { animation: ring-pulse 1.2s infinite; opacity: 1; }
+@keyframes ring-pulse { 0%{transform:scale(1);opacity:0.8} 100%{transform:scale(1.7);opacity:0} }
+
+/* ── Alert ── */
+.alert-box {
+  display: none; margin-top: 0.8rem; padding: 0.7rem 1rem;
+  background: var(--red-dim); border: 1px solid rgba(234,67,53,0.25);
+  border-radius: var(--radius-sm); font-size: 0.82rem;
+  color: var(--red); line-height: 1.5;
+}
+.alert-box.info { background: var(--teal-dim); border-color: rgba(26,115,232,0.25); color: var(--teal); }
+
+/* Permission guide */
+.permission-guide {
+  display: none; margin-top: 0.8rem; padding: 0.9rem 1.1rem;
+  background: rgba(251,188,4,0.08); border: 1px solid rgba(251,188,4,0.3);
+  border-radius: var(--radius-sm); font-size: 0.82rem; color: #7a5d00; line-height: 1.6;
+}
+[data-theme="dark"] .permission-guide { color: var(--amber); }
+.permission-guide strong { display: block; margin-bottom: 0.4rem; font-size: 0.88rem; }
+.permission-guide.show { display: block; }
+
+/* ── Log ── */
+.log-section { margin-top: 1.5rem; display: none; }
+.log-header {
+  font-size: 0.72rem; color: var(--muted); text-transform: uppercase;
+  letter-spacing: 0.15em; margin-bottom: 0.7rem;
+  display: flex; align-items: center; gap: 0.6rem;
+}
+.log-header::after { content:''; flex:1; height:1px; background:var(--border); }
+.log-list { display: flex; flex-direction: column; gap: 0.5rem; max-height: 280px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--dim) transparent; }
+.log-item {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius-sm); padding: 0.8rem 1rem;
+  display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem;
+  animation: slideUp 0.3s; font-size: 0.8rem;
+}
+@keyframes slideUp { from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:none} }
+.log-orig { color: var(--text); line-height: 1.5; }
+.log-trans { color: var(--teal); line-height: 1.5; }
+.log-meta { grid-column:1/-1; display:flex; gap:0.4rem; flex-wrap:wrap; padding-top:0.4rem; border-top:1px solid var(--border); }
+.log-tag { font-size:0.58rem; padding:0.12rem 0.5rem; border-radius:20px; border:1px solid var(--border); color:var(--muted); text-transform:uppercase; }
+.log-tag.fixed { border-color:rgba(52,168,83,0.4); color:var(--green); }
+
+/* Mic hint */
+.mic-hint {
+  font-size: 0.72rem; color: var(--muted); text-align: center;
+  margin-top: 0.4rem; opacity: 0; transition: opacity 0.3s;
+}
+.mic-hint.show { opacity: 1; }
+
+/* Corrected strip */
+.corrected-strip {
+  display: none; margin-top: 0.5rem;
+  padding: 0.5rem 0.8rem; background: var(--green-dim);
+  border-radius: var(--radius-sm); border-left: 3px solid var(--green);
+  font-size: 0.78rem; color: var(--green); line-height: 1.5;
+}
+.corrected-strip.show { display: block; }
+.corrected-label { font-size: 0.6rem; text-transform: uppercase; letter-spacing: 0.1em; opacity: 0.7; margin-bottom: 0.2rem; }
+
+/* Prediction */
+.output-predicted {
+  font-size: 1rem; color: var(--muted); font-style: italic;
+  padding-top: 0.4rem; display: none; line-height: 1.6;
+}
+.output-predicted.show { display: block; }
+
+/* Responsive */
+@media(max-width:480px) {
+  .logo span { display: none; }
+  .controls-row { justify-content: center; }
+}
+</style>
+</head>
+<body data-theme="light">
+
+<!-- Top Bar -->
+<div class="topbar">
+  <a class="logo" href="#">
+    <div class="logo-icon">🌐</div>
+    <span>AI Translate</span>
+  </a>
+  <div class="topbar-right">
+    <button class="theme-btn" id="themeBtn" title="Toggle dark mode">🌙</button>
+  </div>
+</div>
+
+<div class="container">
+
+  <!-- Language selector tabs -->
+  <div class="lang-bar">
+    <!-- Source lang tabs -->
+    <div class="lang-tabs" id="srcTabs">
+      <button class="lang-tab active" data-lang="auto">Detect language</button>
+      <button class="lang-tab" data-lang="en">🇺🇸 English</button>
+      <button class="lang-tab" data-lang="hi">🇮🇳 Hindi</button>
+      <button class="lang-tab" data-lang="es">🇪🇸 Spanish</button>
+      <button class="lang-tab" data-lang="fr">🇫🇷 French</button>
+      <button class="lang-tab" data-lang="de">🇩🇪 German</button>
+      <button class="lang-tab" data-lang="ja">🇯🇵 Japanese</button>
+      <button class="lang-tab" data-lang="zh">🇨🇳 Chinese</button>
+      <button class="lang-tab" data-lang="ar">🇸🇦 Arabic</button>
+      <button class="lang-tab" data-lang="ru">🇷🇺 Russian</button>
+      <button class="lang-tab" data-lang="ko">🇰🇷 Korean</button>
+    </div>
+    <div class="lang-sep"></div>
+    <div class="swap-wrap">
+      <button class="swap-btn" id="swapBtn" title="Swap languages">⇄</button>
+    </div>
+    <div class="lang-sep"></div>
+    <!-- Target lang tabs -->
+    <div class="lang-tabs" id="tgtTabs">
+      <button class="lang-tab" data-lang="hi">🇮🇳 Hindi</button>
+      <button class="lang-tab active" data-lang="en">🇺🇸 English</button>
+      <button class="lang-tab" data-lang="es">🇪🇸 Spanish</button>
+      <button class="lang-tab" data-lang="fr">🇫🇷 French</button>
+      <button class="lang-tab" data-lang="de">🇩🇪 German</button>
+      <button class="lang-tab" data-lang="ja">🇯🇵 Japanese</button>
+      <button class="lang-tab" data-lang="zh">🇨🇳 Chinese</button>
+      <button class="lang-tab" data-lang="ar">🇸🇦 Arabic</button>
+      <button class="lang-tab" data-lang="ru">🇷🇺 Russian</button>
+      <button class="lang-tab" data-lang="ko">🇰🇷 Korean</button>
+      <button class="lang-tab" data-lang="pt">🇧🇷 Portuguese</button>
+    </div>
+  </div>
+
+  <!-- Panels -->
+  <div class="panels">
+    <!-- Input Panel -->
+    <div class="panel panel-left">
+      <textarea id="inputText" placeholder="Type or speak text…" maxlength="5000" spellcheck="true"></textarea>
+      <div class="interim-text" id="interimHint"></div>
+      <div class="corrected-strip" id="correctedStrip">
+        <div class="corrected-label">✏ Grammar corrected</div>
+        <div id="correctedText"></div>
+      </div>
+      <div class="panel-footer">
+        <!-- Mic button (single click = on, second click = off) -->
+        <button class="mic-btn" id="micBtn" title="Click once to start listening, click again to stop">🎙</button>
+        <div class="wave" id="waveIn">
+          <div class="wbar"></div><div class="wbar"></div><div class="wbar"></div>
+          <div class="wbar"></div><div class="wbar"></div>
+        </div>
+        <span class="detected-badge" id="detectedBadge"></span>
+        <div class="panel-footer-right">
+          <span class="char-count" id="charCount">0 / 5000</span>
+          <button class="icon-btn" id="clearBtn" title="Clear text">✕</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Output Panel -->
+    <div class="panel" id="panelOut">
+      <div class="output-text placeholder" id="outputMain">Translation will appear here…</div>
+      <div class="output-predicted" id="outputPredicted"></div>
+      <div class="panel-footer">
+        <!-- Speaker stop button — visible only while speaking -->
+        <button class="speak-stop-btn" id="speakStopBtn" title="Stop speaking">⏹</button>
+        <div class="speak-wave" id="speakWave">
+          <div class="sbar"></div><div class="sbar"></div><div class="sbar"></div>
+          <div class="sbar"></div><div class="sbar"></div>
+        </div>
+        <div class="panel-footer-right">
+          <button class="icon-btn" id="replayBtn" title="Replay translation">🔊</button>
+          <button class="icon-btn" id="copyBtn" title="Copy translation">⎘</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mic hint text -->
+  <div class="mic-hint" id="micHint">🎙 Click mic once to start — click again to stop</div>
+
+  <!-- Alert -->
+  <div class="alert-box" id="alertBox"></div>
+
+  <!-- Permission guide (shown if mic blocked) -->
+  <div class="permission-guide" id="permGuide">
+    <strong>🔒 Microphone permission needed</strong>
+    To grant permission: click the 🔒 lock icon in your browser's address bar → find "Microphone" → set to "Allow" → reload this page.
+  </div>
+
+  <!-- Controls -->
+  <div class="controls-row">
+    <button class="btn btn-primary" id="processBtn">⚡ Translate Now</button>
+    <button class="btn" id="clearAllBtn">✕ Clear All</button>
+  </div>
+
+  <!-- Status Bar -->
+  <div class="status-bar">
+    <div class="status-dot" id="dot"></div>
+    <span id="statusMsg">Ready — speak or type to translate</span>
+    <div class="stat-chips">
+      <div class="chip">Phrases <strong id="cntPhrases">0</strong></div>
+      <div class="chip">Corrected <strong id="cntCorrected">0</strong></div>
+      <div class="chip">Avg <strong id="avgLatency">—</strong></div>
+    </div>
+    <div class="latency-chip" id="latencyBadge">— ms</div>
+  </div>
+
+  <!-- Pipeline -->
+  <div class="pipeline-wrap">
+    <div class="pipeline">
+      <div class="pip" id="pip0"><div class="pip-icon"><div class="pip-ring"></div>🎙</div><div class="pip-label">Listen</div></div>
+      <div class="pip-arrow">›</div>
+      <div class="pip" id="pip1"><div class="pip-icon"><div class="pip-ring"></div>📝</div><div class="pip-label">Text</div></div>
+      <div class="pip-arrow">›</div>
+      <div class="pip" id="pip2"><div class="pip-icon"><div class="pip-ring"></div>🔍</div><div class="pip-label">Detect</div></div>
+      <div class="pip-arrow">›</div>
+      <div class="pip" id="pip3"><div class="pip-icon"><div class="pip-ring"></div>🔮</div><div class="pip-label">Predict</div></div>
+      <div class="pip-arrow">›</div>
+      <div class="pip" id="pip4"><div class="pip-icon"><div class="pip-ring"></div>🌐</div><div class="pip-label">Translate</div></div>
+      <div class="pip-arrow">›</div>
+      <div class="pip" id="pip5"><div class="pip-icon"><div class="pip-ring"></div>✏️</div><div class="pip-label">Correct</div></div>
+      <div class="pip-arrow">›</div>
+      <div class="pip" id="pip6"><div class="pip-icon"><div class="pip-ring"></div>🔊</div><div class="pip-label">Speak</div></div>
+      <div class="pip-arrow">›</div>
+      <div class="pip" id="pip7"><div class="pip-icon"><div class="pip-ring"></div>🔁</div><div class="pip-label">Loop</div></div>
+    </div>
+  </div>
+
+  <!-- Log -->
+  <div class="log-section" id="logSection">
+    <div class="log-header">Session log</div>
+    <div class="log-list" id="logList"></div>
+  </div>
+
+</div><!-- /container -->
+
+<script>
+// ── Language maps ──────────────────────────────────────────────────────────────
+const LANG_FULL = {
+  auto:'Auto-detect',en:'English',es:'Spanish',fr:'French',de:'German',
+  it:'Italian',pt:'Portuguese',ja:'Japanese',ko:'Korean',zh:'Chinese',
+  ar:'Arabic',ru:'Russian',hi:'Hindi',nl:'Dutch',tr:'Turkish'
+};
+const LANG_SHORT = {
+  auto:'AUTO',en:'EN',es:'ES',fr:'FR',de:'DE',it:'IT',pt:'PT',
+  ja:'JA',ko:'KO',zh:'ZH',ar:'AR',ru:'RU',hi:'HI',nl:'NL',tr:'TR'
+};
+
+// ── State ──────────────────────────────────────────────────────────────────────
+let isRecording = false;
+let recognition  = null;
+let isSpeaking   = false;
+let micPermission = null;  // null = unknown, true = granted, false = denied
+let cntPhrases = 0, cntCorrected = 0;
+let latencies  = [];
+let currentTranslation = '';
+let processTimer = null, interimTimer = null;
+let logItems = [];
+let currentUtterance = null;
+
+// ── DOM refs ───────────────────────────────────────────────────────────────────
+const $ = id => document.getElementById(id);
+const inputText      = $('inputText');
+const interimHint    = $('interimHint');
+const outputMain     = $('outputMain');
+const outputPredicted = $('outputPredicted');
+const correctedStrip  = $('correctedStrip');
+const correctedText   = $('correctedText');
+const detectedBadge   = $('detectedBadge');
+const waveIn          = $('waveIn');
+const speakWave       = $('speakWave');
+const micBtn          = $('micBtn');
+const speakStopBtn    = $('speakStopBtn');
+const processBtn      = $('processBtn');
+const clearBtn        = $('clearBtn');
+const clearAllBtn     = $('clearAllBtn');
+const copyBtn         = $('copyBtn');
+const replayBtn       = $('replayBtn');
+const swapBtn         = $('swapBtn');
+const latencyBadge    = $('latencyBadge');
+const alertBox        = $('alertBox');
+const permGuide       = $('permGuide');
+const dot             = $('dot');
+const statusMsg       = $('statusMsg');
+const charCount       = $('charCount');
+const micHint         = $('micHint');
+
+// ── Source/target lang state ───────────────────────────────────────────────────
+let srcLang = 'auto', tgtLang = 'en';
+
+// Activate tab
+function activateTab(group, lang) {
+  group.querySelectorAll('.lang-tab').forEach(t => {
+    t.classList.toggle('active', t.dataset.lang === lang);
+  });
+}
+
+$('srcTabs').addEventListener('click', e => {
+  const tab = e.target.closest('.lang-tab');
+  if(!tab) return;
+  srcLang = tab.dataset.lang;
+  activateTab($('srcTabs'), srcLang);
+  if(recognition) recognition.lang = srcLang === 'auto' ? 'en-US' : srcLang;
+});
+$('tgtTabs').addEventListener('click', e => {
+  const tab = e.target.closest('.lang-tab');
+  if(!tab) return;
+  tgtLang = tab.dataset.lang;
+  activateTab($('tgtTabs'), tgtLang);
+});
+
+// Swap
+swapBtn.addEventListener('click', () => {
+  if(srcLang === 'auto') return;
+  const tmp = srcLang; srcLang = tgtLang; tgtLang = tmp;
+  activateTab($('srcTabs'), srcLang);
+  activateTab($('tgtTabs'), tgtLang);
+  const outVal = outputMain.textContent;
+  const hasOut = outVal && !outputMain.classList.contains('placeholder');
+  const tmpIn  = inputText.value.trim();
+  inputText.value = hasOut ? outVal : '';
+  if(hasOut) { outputMain.textContent = tmpIn || ''; if(!tmpIn) setPlaceholder(); }
+  charCountUpdate();
+  if(inputText.value) runPipeline(inputText.value, true);
+});
+
+// ── Theme ──────────────────────────────────────────────────────────────────────
+$('themeBtn').addEventListener('click', () => {
+  const isDark = document.body.dataset.theme === 'dark';
+  document.body.dataset.theme = isDark ? 'light' : 'dark';
+  $('themeBtn').textContent = isDark ? '🌙' : '☀️';
+});
+
+// ── Pipeline ───────────────────────────────────────────────────────────────────
+function setPip(n) {
+  for(let i=0;i<8;i++){
+    const p=$('pip'+i); if(!p) continue;
+    p.className='pip'+(i===n?' active':i<n?' done':'');
+  }
+}
+
+// ── Status ─────────────────────────────────────────────────────────────────────
+function setStatus(type, msg) {
+  dot.className = 'status-dot'+(type?' '+type:'');
+  statusMsg.textContent = msg;
+}
+
+let alertT;
+function showAlert(msg, type='err') {
+  alertBox.textContent = msg;
+  alertBox.className = 'alert-box'+(type==='info'?' info':'');
+  alertBox.style.display = 'block';
+  clearTimeout(alertT);
+  alertT = setTimeout(()=>alertBox.style.display='none', 7000);
+}
+
+// ── Stats ──────────────────────────────────────────────────────────────────────
+function updateStats(ms) {
+  if(ms) latencies.push(ms);
+  $('cntPhrases').textContent  = cntPhrases;
+  $('cntCorrected').textContent = cntCorrected;
+  const avg = latencies.length ? Math.round(latencies.reduce((a,b)=>a+b)/latencies.length) : null;
+  $('avgLatency').textContent = avg ? avg+'ms' : '—';
+  if(ms) {
+    latencyBadge.textContent = ms+'ms';
+    latencyBadge.className = 'latency-chip'+(ms<600?' fast':'');
+  }
+}
+
+function charCountUpdate() {
+  const len = inputText.value.length;
+  charCount.textContent = len+' / 5000';
+  charCount.className = 'char-count'+(len>4000?' warn':'');
+}
+inputText.addEventListener('input', charCountUpdate);
+
+// ── Set output placeholder ─────────────────────────────────────────────────────
+function setPlaceholder() {
+  outputMain.textContent = 'Translation will appear here…';
+  outputMain.className = 'output-text placeholder';
+}
+
+// ── Speech synthesis (with stop) ───────────────────────────────────────────────
+function speakOut(text, lang, onDone) {
+  if(!window.speechSynthesis || !text) { if(onDone) onDone(); return; }
+  speechSynthesis.cancel();
+  currentUtterance = null;
+
+  const go = () => {
+    const u = new SpeechSynthesisUtterance(text);
+    currentUtterance = u;
+    u.lang = lang; u.rate = 0.95; u.pitch = 1;
+    const voices = speechSynthesis.getVoices();
+    const v = voices.find(v=>v.lang===lang) || voices.find(v=>v.lang.startsWith(lang.split('-')[0]));
+    if(v) u.voice = v;
+    u.onstart = () => {
+      isSpeaking = true;
+      speakWave.classList.add('on');
+      speakStopBtn.classList.add('visible');
+      $('panelOut').style.borderColor = 'rgba(157,127,238,0.4)';
+      setStatus('speak','Speaking…');
+    };
+    u.onend = () => {
+      isSpeaking = false;
+      speakWave.classList.remove('on');
+      speakStopBtn.classList.remove('visible');
+      $('panelOut').style.borderColor = '';
+      currentUtterance = null;
+      if(onDone) onDone();
+    };
+    u.onerror = (e) => {
+      isSpeaking = false;
+      speakWave.classList.remove('on');
+      speakStopBtn.classList.remove('visible');
+      $('panelOut').style.borderColor = '';
+      currentUtterance = null;
+      if(e.error!=='interrupted'&&e.error!=='canceled'&&onDone) onDone();
+    };
+    speechSynthesis.speak(u);
+  };
+
+  speechSynthesis.getVoices().length > 0 ? go() : (speechSynthesis.onvoiceschanged = go, setTimeout(go, 350));
+}
+
+function stopSpeaking() {
+  if(window.speechSynthesis) speechSynthesis.cancel();
+  isSpeaking = false;
+  speakWave.classList.remove('on');
+  speakStopBtn.classList.remove('visible');
+  $('panelOut').style.borderColor = '';
+  if(isRecording) setStatus('live','Listening…'); else setStatus('ok','Ready');
+}
+
+speakStopBtn.addEventListener('click', stopSpeaking);
+replayBtn.addEventListener('click', () => {
+  const t = outputMain.textContent;
+  if(t && !outputMain.classList.contains('placeholder')) speakOut(t, tgtLang, null);
+});
+
+// ── Main pipeline ──────────────────────────────────────────────────────────────
+async function runPipeline(text, isFinal) {
+  if(!text || !text.trim()) return;
+  const t0 = Date.now();
+  const to = tgtLang;
+
+  setPip(2); setStatus('ai','Detecting…');
+
+  const prompt = `You are a simultaneous interpreter engine. Respond ONLY with valid JSON — no markdown, no explanation.
+
+Input: "${text.replace(/"/g,'\\"')}"
+Target language: ${LANG_FULL[to] || to}
+Is final utterance: ${isFinal}
+
+Steps: detect source language, correct any grammar in the source, translate to target.
+If not final: predict how the sentence ends, give partial translation + predicted rest.
+
+Return ONLY this JSON (no code fences):
+{
+  "detectedLang": "en",
+  "detectedLangName": "English",
+  "translation": "The translation",
+  "predictedCompletion": "predicted rest if incomplete, else empty string",
+  "correctedSource": "grammar-corrected source",
+  "wasGrammarFixed": false,
+  "grammarNote": "short note or empty string"
+}`;
+
+  try {
+    setPip(3); setStatus('ai','Predicting…');
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 500,
+        messages: [{ role: 'user', content: prompt }]
+      })
+    });
+    const data = await res.json();
+    const raw  = (data.content||[]).map(c=>c.text||'').join('');
+    const clean = raw.replace(/```json|```/g,'').trim();
+    const r = JSON.parse(clean);
+    const ms = Date.now() - t0;
+
+    setPip(4); setStatus('ai','Translating…');
+    if(r.detectedLang) {
+      detectedBadge.textContent = LANG_SHORT[r.detectedLang] || r.detectedLang.toUpperCase();
+      detectedBadge.classList.add('show');
+    }
+
+    currentTranslation = r.translation || '';
+    outputMain.textContent = currentTranslation;
+    outputMain.className = 'output-text';
+
+    if(r.predictedCompletion && !isFinal) {
+      outputPredicted.textContent = '…' + r.predictedCompletion;
+      outputPredicted.classList.add('show');
+    } else {
+      outputPredicted.classList.remove('show');
+    }
+
+    setPip(5);
+    if(r.wasGrammarFixed && r.correctedSource && r.correctedSource !== text.trim()) {
+      correctedText.textContent = r.correctedSource;
+      correctedStrip.classList.add('show');
+      if(isFinal) cntCorrected++;
+    } else {
+      correctedStrip.classList.remove('show');
+    }
+
+    if(isFinal) {
+      cntPhrases++;
+      updateStats(ms);
+      setPip(6);
+      speakOut(currentTranslation, to, () => {
+        setPip(7);
+        setStatus(isRecording?'live':'ok', isRecording?'Listening…':'Ready');
+      });
+      addLog(text, currentTranslation, r.correctedSource, r.detectedLang, to, r.wasGrammarFixed, r.grammarNote);
+    } else {
+      updateStats(ms);
+      setStatus('ai','Interpreting…');
+    }
+
+  } catch(e) {
+    console.error('Pipeline error:', e);
+    setStatus('err','Error — using fallback…');
+    fallback(text, to, isFinal, t0);
+  }
+}
+
+async function fallback(text, to, isFinal, t0) {
+  try {
+    const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(text.slice(0,500))}&langpair=en%7C${to}`;
+    const res = await fetch(url);
+    const d   = await res.json();
+    const t   = d?.responseData?.translatedText || '';
+    if(t && !t.toLowerCase().includes('mymemory warning')) {
+      currentTranslation = t;
+      outputMain.textContent = t;
+      outputMain.className = 'output-text';
+      updateStats(Date.now()-t0);
+      if(isFinal) {
+        cntPhrases++;
+        speakOut(t, to, ()=>{ setPip(7); setStatus('ok','Ready'); });
+        addLog(text, t, text, 'en', to, false, '');
+      }
+    }
+  } catch(e2) { setStatus('err','Translation failed'); }
+}
+
+// ── Microphone permission helper ───────────────────────────────────────────────
+async function requestMicPermission() {
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    stream.getTracks().forEach(t => t.stop());  // release immediately
+    micPermission = true;
+    permGuide.classList.remove('show');
+    return true;
+  } catch(e) {
+    micPermission = false;
+    if(e.name === 'NotAllowedError' || e.name === 'PermissionDeniedError') {
+      permGuide.classList.add('show');
+      showAlert('Microphone permission denied. See the guide below to enable it.');
+    } else {
+      showAlert('Could not access microphone: ' + e.message);
+    }
+    return false;
+  }
+}
+
+// ── Speech Recognition ─────────────────────────────────────────────────────────
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+if(!SR) {
+  showAlert('Voice input requires Chrome or Edge. Text input still works.');
+  micBtn.disabled = true; micBtn.style.opacity = '0.4';
+  micHint.textContent = '⌨️ Type text and click Translate Now';
+  micHint.classList.add('show');
+} else {
+  // Show mic hint on load
+  micHint.classList.add('show');
+
+  function makeRec() {
+    const r = new SR();
+    r.continuous     = false;
+    r.interimResults = true;
+    r.maxAlternatives = 1;
+    r.lang = srcLang === 'auto' ? 'en-US' : srcLang;
+
+    r.onstart = () => {
+      setPip(0); setStatus('live','Listening…');
+      waveIn.classList.add('on');
+      interimHint.textContent = '🎤 Listening…';
+      micHint.textContent = '🔴 Listening — click mic again to stop';
+    };
+
+    r.onresult = (e) => {
+      setPip(1);
+      let interim='', final_='';
+      for(let i=e.resultIndex;i<e.results.length;i++){
+        const t=e.results[i][0].transcript;
+        if(e.results[i].isFinal) final_+=t; else interim+=t;
+      }
+      if(interim) {
+        interimHint.textContent = interim;
+        clearTimeout(interimTimer);
+        interimTimer = setTimeout(()=>{ if(interim.trim().length>3) runPipeline(interim, false); }, 500);
+      }
+      if(final_) {
+        clearTimeout(interimTimer);
+        const prev = inputText.value.trim();
+        const full = (prev ? prev+' '+final_.trim() : final_.trim());
+        inputText.value = full;
+        charCountUpdate();
+        interimHint.textContent = '';
+        runPipeline(full, true);
+        inputText.value = '';
+        charCountUpdate();
+      }
+    };
+
+    r.onerror = (e) => {
+      if(e.error==='not-allowed'||e.error==='permission-denied'){
+        permGuide.classList.add('show');
+        showAlert('Microphone blocked. See the guide below to allow access.');
+        stopRec();
+      } else if(e.error==='no-speech') {
+        // silent — just loop
+      } else if(e.error!=='aborted') {
+        setStatus('err','Mic error: '+e.error);
+      }
+    };
+
+    r.onend = () => {
+      // Auto-restart if still in recording mode
+      if(isRecording) {
+        try { recognition = makeRec(); recognition.start(); }
+        catch(e) { stopRec(); }
+      } else {
+        resetMic();
+      }
+    };
+    return r;
+  }
+
+  function stopRec() {
+    isRecording = false;
+    try{ recognition && recognition.abort(); } catch(e){}
+    resetMic();
+  }
+
+  function resetMic() {
+    micBtn.innerHTML = '🎙';
+    micBtn.classList.remove('listening','requesting');
+    waveIn.classList.remove('on');
+    interimHint.textContent = '';
+    micHint.textContent = '🎙 Click mic once to start — click again to stop';
+    micHint.classList.add('show');
+    setPip(-1); setStatus('ok','Ready');
+  }
+
+  // ── Mic button: click once = start, click again = stop ────────────────────
+  micBtn.addEventListener('click', async () => {
+    // If already recording → STOP (second click)
+    if(isRecording) {
+      stopRec();
+      return;
+    }
+
+    // Request permission automatically if not yet granted
+    micBtn.innerHTML = '⏳'; micBtn.classList.add('requesting');
+    micBtn.disabled = true;
+
+    const granted = micPermission === true || await requestMicPermission();
+    micBtn.disabled = false;
+
+    if(!granted) {
+      micBtn.innerHTML = '🎙'; micBtn.classList.remove('requesting');
+      return;
+    }
+
+    // START
+    isRecording = true;
+    recognition = makeRec();
+    try {
+      recognition.start();
+      micBtn.innerHTML = '⏹';
+      micBtn.classList.remove('requesting');
+      micBtn.classList.add('listening');
+    } catch(e) {
+      showAlert('Could not start microphone: '+e.message);
+      isRecording = false;
+      micBtn.innerHTML = '🎙';
+      micBtn.classList.remove('requesting','listening');
+    }
+  });
+}
+
+// ── Typing debounce ────────────────────────────────────────────────────────────
+inputText.addEventListener('input', () => {
+  clearTimeout(processTimer);
+  processTimer = setTimeout(() => {
+    if(inputText.value.trim()) runPipeline(inputText.value, false);
+  }, 700);
+});
+
+// ── Buttons ────────────────────────────────────────────────────────────────────
+processBtn.addEventListener('click', () => {
+  const t = inputText.value.trim();
+  if(t) runPipeline(t, true);
+  else showAlert('Type something first.','err');
+});
+
+clearBtn.addEventListener('click', () => {
+  inputText.value = ''; interimHint.textContent = '';
+  correctedStrip.classList.remove('show');
+  outputPredicted.classList.remove('show');
+  detectedBadge.classList.remove('show');
+  setPlaceholder();
+  charCountUpdate();
+  setPip(-1); setStatus('ok','Ready');
+});
+
+clearAllBtn.addEventListener('click', () => {
+  clearBtn.click();
+  stopSpeaking();
+  $('logList').innerHTML=''; $('logSection').style.display='none';
+  cntPhrases=0; cntCorrected=0; latencies=[];
+  updateStats(); latencyBadge.textContent='— ms'; latencyBadge.className='latency-chip';
+});
+
+copyBtn.addEventListener('click', () => {
+  const t = outputMain.textContent;
+  if(!t || outputMain.classList.contains('placeholder')) return;
+  navigator.clipboard?.writeText(t).then(()=>{
+    copyBtn.textContent='✓'; setTimeout(()=>copyBtn.textContent='⎘', 1500);
+  });
+});
+
+// ── Log ────────────────────────────────────────────────────────────────────────
+function addLog(orig, trans, corrected, from, to, fixed, note) {
+  logItems.unshift({orig,trans,corrected,from,to,fixed,note});
+  if(logItems.length>30) logItems.pop();
+  $('logSection').style.display='block';
+  $('logList').innerHTML = logItems.map(item=>`
+    <div class="log-item">
+      <div class="log-orig">${item.orig||''}</div>
+      <div class="log-trans">${item.trans||''}</div>
+      <div class="log-meta">
+        <span class="log-tag">${LANG_FULL[item.from]||item.from||'?'}</span>
+        <span class="log-tag">→</span>
+        <span class="log-tag">${LANG_FULL[item.to]||item.to||'?'}</span>
+        ${item.fixed?'<span class="log-tag fixed">✓ corrected</span>':''}
+      </div>
+    </div>`).join('');
+}
+</script>
+</body>
+</html>
